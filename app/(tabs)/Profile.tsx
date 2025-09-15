@@ -50,8 +50,8 @@ export default function ProfileScreen() {
             "Student discount",
           ].map((item, index) => (
             <TouchableOpacity style={styles.item} key={index}>
-              <Ionicons name="chevron-forward-outline" size={18} color="#999" />
               <Text style={styles.itemText}>{item}</Text>
+              <Ionicons name="chevron-forward-outline" size={18} color="#999" />
             </TouchableOpacity>
           ))}
         </View>

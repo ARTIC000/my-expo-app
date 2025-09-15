@@ -56,6 +56,9 @@ export default function TabIndexScreen() {
   const [selectedStore, setSelectedStore] = useState(null);
   const [addressInput, setAddressInput] = useState('123 Main St, City, Country');
 
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [orderDetails, setOrderDetails] = useState(null);
+
   // Datos de productos para el carrusel
   const carouselItems = [
     { 
@@ -250,7 +253,7 @@ export default function TabIndexScreen() {
       toValue: height,
       duration: 400,
       useNativeDriver: true,
-    ).start(() => {
+    }).start(() => {
       setPaymentModalVisible(false);
     });
   };
@@ -359,7 +362,22 @@ export default function TabIndexScreen() {
 
   const processPayment = () => {
     const total = calculateTotal();
-    alert(`¡Pago procesado con éxito!\nMétodo: ${selectedPayment}\nEntrega: ${selectedDelivery}\nTotal: £${total.total}`);
+    
+    // Guardar detalles del pedido para mostrar en la pantalla de confirmación
+    const orderInfo = {
+      total: total.total,
+      paymentMethod: selectedPayment,
+      deliveryMethod: selectedDelivery,
+      orderNumber: Math.floor(100000 + Math.random() * 900000), // Número de orden aleatorio
+      items: cart,
+      date: new Date().toLocaleDateString(),
+      time: new Date().toLocaleTimeString()
+    };
+    
+    setOrderDetails(orderInfo);
+    setShowConfirmation(true);
+    
+    // Limpiar carrito y cerrar modales
     setCart([]);
     setDiscount(0);
     setPromoCode('');
@@ -435,6 +453,7 @@ export default function TabIndexScreen() {
     </TouchableOpacity>
   );
 
+  
   const renderPaymentMethod = ({ item }) => (
     <TouchableOpacity
       style={[
@@ -555,6 +574,90 @@ export default function TabIndexScreen() {
     </TouchableOpacity>
   );
 
+const OrderConfirmationModal = ({ visible, orderDetails, onClose }) => {
+  if (!visible || !orderDetails) return null;
+
+  return (
+    <Modal
+      animationType="slide"
+      transparent={true}
+      visible={visible}
+      onRequestClose={onClose}
+    >
+      <View style={styles.confirmationModalOverlay}>
+        <View style={styles.confirmationModalContainer}>
+          {/* Header */}
+          <View style={styles.confirmationHeader}>
+            <Ionicons name="checkmark-circle" size={32} color="#00A862" />
+            <Text style={styles.confirmationTitle}>Thank you for the order!</Text>
+          </View>
+
+          {/* Order Details */}
+          <View style={styles.orderDetailsSection}>
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Order number</Text>
+              <Text style={styles.detailValue}>#{orderDetails.orderNumber}</Text>
+            </View>
+            
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Package time</Text>
+              <Text style={styles.detailValue}>{orderDetails.pickupTime}</Text>
+            </View>
+            
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Package location</Text>
+              <Text style={styles.detailValue} numberOfLines={2}>{orderDetails.location}</Text>
+            </View>
+            
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Creation code</Text>
+              <Text style={styles.detailValue}>{orderDetails.creationCode}</Text>
+            </View>
+          </View>
+
+          {/* Progress Bar */}
+          <View style={styles.progressSection}>
+            <Text style={styles.progressTitle}>Expected arrival</Text>
+            <View style={styles.progressBar}>
+              <View style={styles.progressFill} />
+            </View>
+            <Text style={styles.progressTime}>24 minutes</Text>
+          </View>
+
+          {/* Status Timeline */}
+          <View style={styles.statusTimeline}>
+            <View style={styles.statusItem}>
+              <View style={[styles.statusDot, styles.statusDotActive]} />
+              <Text style={styles.statusText}>Order received</Text>
+            </View>
+            
+            <View style={styles.statusItem}>
+              <View style={[styles.statusDot, styles.statusDotActive]} />
+              <Text style={styles.statusText}>Preparing</Text>
+            </View>
+            
+            <View style={styles.statusItem}>
+              <View style={styles.statusDot} />
+              <Text style={styles.statusText}>Ready for pickup</Text>
+            </View>
+          </View>
+
+          {/* Buttons */}
+          <View style={styles.confirmationButtons}>
+            <TouchableOpacity style={styles.trackButton}>
+              <Text style={styles.trackButtonText}>Track order</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity style={styles.homeButton} onPress={onClose}>
+              <Text style={styles.homeButtonText}>Back to Home</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
   const renderDateItem = ({ item }) => (
     <TouchableOpacity
       style={[
@@ -600,7 +703,7 @@ export default function TabIndexScreen() {
           style={styles.cartQuantityButton}
           onPress={() => updateQuantity(item.id, item.quantity + 1)}
         >
-          <Ionicons name="add" size={16, color="white" />
+          <Ionicons name="add" size={16} color="white" />
         </TouchableOpacity>
       </View>
     </View>
@@ -610,7 +713,14 @@ export default function TabIndexScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      {showConfirmation ? (
+        <OrderConfirmationModal 
+          visible={showConfirmation}
+          orderDetails={orderDetails}
+          onClose={() => setShowConfirmation(false)}
+        />
+      ) : (
+        <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Header con imagen de fondo */}
         <ImageBackground 
           source={require('@/assets/images/si.jpeg')}
@@ -705,6 +815,7 @@ export default function TabIndexScreen() {
         )}
         
       </ScrollView>
+      )}
 
       {/* Modal de Producto */}
       <Modal
@@ -1018,7 +1129,7 @@ export default function TabIndexScreen() {
                   {selectedTab === 'pickup' ? (
                     <>
                       {/* Selección de tienda para recoger */}
-                      <Text style={styles.sectionLabel}>Selecciona una tienda</Text>
+                      <Text style={styles.addressSectionLabel}>Selecciona una tienda</Text>
                       
                       <FlatList
                         data={stores}
@@ -1028,7 +1139,7 @@ export default function TabIndexScreen() {
                       />
                       
                       {/* Selección de fecha y hora */}
-                      <Text style={styles.sectionLabel}>Programar recogida</Text>
+                      <Text style={styles.addressSectionLabel}>Programar recogida</Text>
                       <Text style={styles.subLabel}>Elige una fecha</Text>
                       
                       <ScrollView 
@@ -1091,7 +1202,7 @@ export default function TabIndexScreen() {
                   ) : (
                     <>
                       {/* Entrega a domicilio */}
-                      <Text style={styles.sectionLabel}>Dirección de entrega</Text>
+                      <Text style={styles.addressSectionLabel}>Dirección de entrega</Text>
                       
                       <TextInput
                         style={styles.addressInput}
@@ -1111,7 +1222,7 @@ export default function TabIndexScreen() {
                       </View>
                       
                       {/* Selección de fecha para entrega */}
-                      <Text style={styles.sectionLabel}>Programar entrega</Text>
+                      <Text style={styles.addressSectionLabel}>Programar entrega</Text>
                       <Text style={styles.subLabel}>Elige una fecha</Text>
                       
                       <ScrollView 
@@ -1895,7 +2006,7 @@ const styles = StyleSheet.create({
     color: '#999',
     fontWeight: '600',
   },
-  sectionLabel: {
+  addressSectionLabel: {
     fontSize: 16,
     fontWeight: '600',
     color: '#1E1E1E',
@@ -2166,5 +2277,221 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333',
     marginHorizontal: 8,
+  },
+  confirmationContainer: {
+  flex: 1,
+},
+confirmationBackground: {
+  flex: 1,
+  width: '100%',
+  height: '100%',
+},
+confirmationOverlay: {
+  flex: 1,
+  backgroundColor: 'rgba(0, 0, 0, 0.7)',
+  justifyContent: 'center',
+  alignItems: 'center',
+  padding: 20,
+},
+confirmationContent: {
+  backgroundColor: 'white',
+  borderRadius: 20,
+  padding: 25,
+  width: '90%',
+  alignItems: 'center',
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.25,
+  shadowRadius: 3.84,
+  elevation: 5,
+},
+successIcon: {
+  marginBottom: 15,
+},
+confirmationTitle: {
+  fontSize: 24,
+  fontWeight: 'bold',
+  color: '#1E1E1E',
+  marginBottom: 5,
+  textAlign: 'center',
+},
+confirmationSubtitle: {
+  fontSize: 16,
+  color: '#666',
+  marginBottom: 20,
+  textAlign: 'center',
+},
+orderDetails: {
+  width: '100%',
+  backgroundColor: '#f8f9fa',
+  borderRadius: 12,
+  padding: 15,
+  marginBottom: 20,
+},
+orderNumber: {
+  fontSize: 18,
+  fontWeight: 'bold',
+  color: '#6366f1',
+  textAlign: 'center',
+  marginBottom: 15,
+},
+detailRow: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: 10,
+  paddingBottom: 10,
+  borderBottomWidth: 1,
+  borderBottomColor: '#e5e7eb',
+},
+detailLabel: {
+  fontSize: 14,
+  color: '#666',
+  fontWeight: '600',
+},
+detailValue: {
+  fontSize: 14,
+  color: '#1E1E1E',
+  fontWeight: '600',
+},
+continueShoppingButton: {
+  backgroundColor: '#ff7f00',
+  paddingVertical: 15,
+  paddingHorizontal: 30,
+  borderRadius: 12,
+  width: '100%',
+  alignItems: 'center',
+},
+continueShoppingText: {
+  color: 'white',
+  fontSize: 16,
+  fontWeight: '600',
+},
+confirmationModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  confirmationModalContainer: {
+    backgroundColor: 'white',
+    borderRadius: 20,
+    padding: 24,
+    width: '90%',
+    maxWidth: 400,
+    maxHeight: '80%',
+  },
+  confirmationHeader: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  confirmationTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#000',
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  orderDetailsSection: {
+    marginBottom: 24,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  detailLabel: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: '500',
+  },
+  detailValue: {
+    fontSize: 14,
+    color: '#000',
+    fontWeight: '600',
+    textAlign: 'right',
+    flex: 1,
+    marginLeft: 10,
+  },
+  progressSection: {
+    marginBottom: 24,
+  },
+  progressTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#000',
+    marginBottom: 12,
+  },
+  progressBar: {
+    height: 6,
+    backgroundColor: '#E0E0E0',
+    borderRadius: 3,
+    marginBottom: 8,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    width: '50%',
+    backgroundColor: '#00A862',
+    borderRadius: 3,
+  },
+  progressTime: {
+    fontSize: 14,
+    color: '#00A862',
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  statusTimeline: {
+    marginBottom: 24,
+  },
+  statusItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  statusDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#E0E0E0',
+    marginRight: 12,
+  },
+  statusDotActive: {
+    backgroundColor: '#00A862',
+  },
+  statusText: {
+    fontSize: 14,
+    color: '#000',
+    fontWeight: '500',
+  },
+  confirmationButtons: {
+    gap: 12,
+  },
+  trackButton: {
+    backgroundColor: '#00A862',
+    padding: 16,
+    borderRadius: 25,
+    alignItems: 'center',
+  },
+  trackButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  homeButton: {
+    borderWidth: 2,
+    borderColor: '#00A862',
+    padding: 16,
+    borderRadius: 25,
+    alignItems: 'center',
+  },
+  homeButtonText: {
+    color: '#00A862',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 });
