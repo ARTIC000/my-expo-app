@@ -11,7 +11,11 @@ import {
   Image,
   ImageBackground,
   FlatList,
-  TextInput
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  TouchableWithoutFeedback,
+  Keyboard
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -20,42 +24,58 @@ const { width, height } = Dimensions.get('window');
 export default function TabIndexScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [customizationModalVisible, setCustomizationModalVisible] = useState(false);
+  const [paymentModalVisible, setPaymentModalVisible] = useState(false);
+  const [addressModalVisible, setAddressModalVisible] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [selectedSize, setSelectedSize] = useState('medium');
   const [selectedMilk, setSelectedMilk] = useState('regular');
   const [withCream, setWithCream] = useState(false);
   const [withCaffeine, setWithCaffeine] = useState(true);
   const [isFavorite, setIsFavorite] = useState(false);
+  const [selectedPayment, setSelectedPayment] = useState('card');
+  const [selectedDelivery, setSelectedDelivery] = useState('default');
   const [coffeeOptions, setCoffeeOptions] = useState({
     milk: false,
     hot: true,
     extraShot: false
   });
+  const [cart, setCart] = useState([]);
+  const [promoCode, setPromoCode] = useState('');
+  const [discount, setDiscount] = useState(0);
+  const [address, setAddress] = useState('123 Main St, City, Country');
   
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(height)).current;
   const customizationSlideAnim = useRef(new Animated.Value(height)).current;
+  const paymentSlideAnim = useRef(new Animated.Value(height)).current;
+  const addressSlideAnim = useRef(new Animated.Value(height)).current;
+
+  const [selectedTab, setSelectedTab] = useState('pickup');
+  const [selectedDate, setSelectedDate] = useState(null);
+  const [selectedTime, setSelectedTime] = useState('08:00 AM');
+  const [selectedStore, setSelectedStore] = useState(null);
+  const [addressInput, setAddressInput] = useState('123 Main St, City, Country');
 
   // Datos de productos para el carrusel
   const carouselItems = [
     { 
       id: 1, 
       name: 'Caramel Macchiato', 
-      price: '£4.00', 
+      price: 4.00, 
       image: require('@/assets/images/cafe.png'),
       description: 'Sweet caramel with espresso and milk'
     },
     { 
       id: 2, 
       name: 'Coffee Mocha', 
-      price: '£3.00', 
+      price: 3.00, 
       image: require('@/assets/images/cafe.png'),
       description: 'Chocolate and espresso delight'
     },
     { 
       id: 3, 
       name: 'Latte Macchiato', 
-      price: '£3.00', 
+      price: 3.00, 
       image: require('@/assets/images/cafe.png'),
       description: 'Layered espresso and steamed milk'
     },
@@ -66,14 +86,14 @@ export default function TabIndexScreen() {
     { 
       id: 1, 
       name: 'Caramel Macchiato', 
-      price: '£4.00', 
+      price: 4.00, 
       image: require('@/assets/images/cafe.png'),
       description: 'Sweet caramel with espresso and milk' 
     },
     { 
       id: 2, 
       name: 'Coffee Mocha', 
-      price: '£3.00', 
+      price: 3.00, 
       image: require('@/assets/images/cafe.png'),
       description: 'Chocolate and espresso delight' 
     },
@@ -88,6 +108,75 @@ export default function TabIndexScreen() {
     { id: 'soy', name: 'Soy Milk' },
     { id: 'none', name: 'No Milk' },
   ];
+
+  // Métodos de pago
+  const paymentMethods = [
+    { id: 'card', name: 'Credit/Debit Card', icon: 'card-outline', selected: true },
+    { id: 'paypal', name: 'PayPal', icon: 'logo-paypal', selected: false },
+    { id: 'google', name: 'Google Pay', icon: 'logo-google', selected: false },
+    { id: 'apple', name: 'Apple Pay', icon: 'logo-apple', selected: false },
+  ];
+
+  // Métodos de entrega
+  const deliveryMethods = [
+    { 
+      id: 'default', 
+      name: 'Default', 
+      description: 'Schedule just up',
+      price: '$5',
+      time: '30-40 min',
+      selected: true 
+    },
+    { 
+      id: 'express', 
+      name: 'Express Delivery', 
+      description: 'Fast delivery',
+      price: '$7',
+      time: '15-20 min',
+      selected: false 
+    },
+    { 
+      id: 'scheduled', 
+      name: 'Scheduled Delivery', 
+      description: 'Choose your time',
+      price: '$5',
+      time: 'Select time',
+      selected: false 
+    },
+  ];
+
+  // Fechas disponibles
+  const availableDates = [
+    { id: 1, date: 'November 2023', day: '15', available: true },
+    { id: 2, date: 'January 2023', day: '20', available: true },
+    { id: 3, date: 'May 2023', day: '10', available: true },
+    { id: 4, date: 'October 2023', day: '25', available: true },
+    { id: 5, date: 'February 2023', day: '5', available: true },
+  ];
+
+  // Datos de ejemplo para tiendas
+  const stores = [
+    { id: 1, name: 'Cavesh Cafe Downtown', location: 'Av. Principal #123, Zona Centro', distance: '0.8 km' },
+    { id: 2, name: 'Cavesh Cafe North', location: 'Calle Norte #456, Zona Norte', distance: '1.5 km' },
+    { id: 3, name: 'Cavesh Cafe South', location: 'Av. Sur #789, Zona Sur', distance: '2.2 km' },
+  ];
+
+  // Horarios disponibles
+  const timeSlots = ['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM'];
+
+  const selectStore = (storeId) => {
+    setSelectedStore(storeId);
+  };
+  
+  const selectDate = (date) => {
+    setSelectedDate(date);
+  };
+  
+  const saveAddress = () => {
+    setAddress(addressInput);
+    closeAddressModal();
+    alert('Dirección actualizada correctamente');
+  };
 
   const openModal = (product) => {
     setSelectedProduct(product);
@@ -147,6 +236,44 @@ export default function TabIndexScreen() {
     });
   };
 
+  const openPaymentModal = () => {
+    setPaymentModalVisible(true);
+    Animated.timing(paymentSlideAnim, {
+      toValue: 0,
+      duration: 400,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const closePaymentModal = () => {
+    Animated.timing(paymentSlideAnim, {
+      toValue: height,
+      duration: 400,
+      useNativeDriver: true,
+    ).start(() => {
+      setPaymentModalVisible(false);
+    });
+  };
+
+  const openAddressModal = () => {
+    setAddressModalVisible(true);
+    Animated.timing(addressSlideAnim, {
+      toValue: 0,
+      duration: 400,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const closeAddressModal = () => {
+    Animated.timing(addressSlideAnim, {
+      toValue: height,
+      duration: 400,
+      useNativeDriver: true,
+    }).start(() => {
+      setAddressModalVisible(false);
+    });
+  };
+
   const saveCustomization = () => {
     closeCustomizationModal();
   };
@@ -162,8 +289,81 @@ export default function TabIndexScreen() {
     setIsFavorite(!isFavorite);
   };
 
-  const handleAddToCart = () => {
+  const handleAddToCart = (product, quantity = 1) => {
+    const existingItemIndex = cart.findIndex(item => item.id === product.id);
+    
+    if (existingItemIndex >= 0) {
+      // Si el producto ya está en el carrito, actualizar la cantidad
+      const updatedCart = [...cart];
+      updatedCart[existingItemIndex].quantity += quantity;
+      setCart(updatedCart);
+    } else {
+      // Si es un producto nuevo, agregarlo al carrito
+      setCart([...cart, {
+        ...product,
+        quantity: quantity,
+        size: selectedSize,
+        milk: selectedMilk,
+        options: coffeeOptions
+      }]);
+    }
+    
     closeModal();
+  };
+
+  const updateQuantity = (id, newQuantity) => {
+    if (newQuantity <= 0) {
+      // Eliminar el producto si la cantidad es 0
+      setCart(cart.filter(item => item.id !== id));
+      return;
+    }
+    
+    const updatedCart = cart.map(item => 
+      item.id === id ? { ...item, quantity: newQuantity } : item
+    );
+    setCart(updatedCart);
+  };
+
+  const applyPromoCode = () => {
+    // Lógica simple para aplicar descuento
+    if (promoCode.toLowerCase() === 'descuento10') {
+      setDiscount(0.1); // 10% de descuento
+      alert('¡Código promocional aplicado! 10% de descuento.');
+    } else if (promoCode.toLowerCase() === 'descuento5') {
+      setDiscount(0.05); // 5% de descuento
+      alert('¡Código promocional aplicado! 5% de descuento.');
+    } else {
+      setDiscount(0);
+      alert('Código promocional no válido.');
+    }
+  };
+
+  const calculateTotal = () => {
+    const subtotal = cart.reduce((total, item) => total + (item.price * item.quantity), 0);
+    const discountAmount = subtotal * discount;
+    return {
+      subtotal: subtotal.toFixed(2),
+      discount: discountAmount.toFixed(2),
+      total: (subtotal - discountAmount).toFixed(2)
+    };
+  };
+
+  const checkout = () => {
+    if (cart.length === 0) {
+      alert('Tu carrito está vacío');
+      return;
+    }
+    
+    openPaymentModal();
+  };
+
+  const processPayment = () => {
+    const total = calculateTotal();
+    alert(`¡Pago procesado con éxito!\nMétodo: ${selectedPayment}\nEntrega: ${selectedDelivery}\nTotal: £${total.total}`);
+    setCart([]);
+    setDiscount(0);
+    setPromoCode('');
+    closePaymentModal();
   };
 
   const renderCarouselItem = ({ item }) => (
@@ -175,7 +375,7 @@ export default function TabIndexScreen() {
       <View style={styles.carouselContent}>
         <Text style={styles.carouselProductName}>{item.name}</Text>
         <View style={styles.carouselFooter}>
-          <Text style={styles.carouselPrice}>{item.price}</Text>
+          <Text style={styles.carouselPrice}>£{item.price.toFixed(2)}</Text>
           <TouchableOpacity 
             style={styles.carouselAddButton}
             onPress={() => openModal(item)}
@@ -196,13 +396,25 @@ export default function TabIndexScreen() {
       <View style={styles.productItemInfo}>
         <Text style={styles.productItemName}>{item.name}</Text>
         <Text style={styles.productItemDescription}>{item.description}</Text>
+        <Text style={styles.productItemPrice}>£{item.price.toFixed(2)}</Text>
       </View>
-      <TouchableOpacity 
-        style={styles.productItemAddButton}
-        onPress={() => openModal(item)}
-      >
-        <Ionicons name="add" size={24} color="white" />
-      </TouchableOpacity>
+      <View style={styles.quantitySelector}>
+        <TouchableOpacity 
+          style={styles.quantityButton}
+          onPress={() => handleAddToCart(item, -1)}
+        >
+          <Ionicons name="remove" size={20} color="white" />
+        </TouchableOpacity>
+        <Text style={styles.quantityText}>
+          {cart.find(cartItem => cartItem.id === item.id)?.quantity || 0}
+        </Text>
+        <TouchableOpacity 
+          style={styles.quantityButton}
+          onPress={() => handleAddToCart(item, 1)}
+        >
+          <Ionicons name="add" size={20} color="white" />
+        </TouchableOpacity>
+      </View>
     </TouchableOpacity>
   );
 
@@ -222,6 +434,179 @@ export default function TabIndexScreen() {
       <Text style={styles.optionText}>{item.name}</Text>
     </TouchableOpacity>
   );
+
+  const renderPaymentMethod = ({ item }) => (
+    <TouchableOpacity
+      style={[
+        styles.paymentMethod,
+        selectedPayment === item.id && styles.paymentMethodSelected
+      ]}
+      onPress={() => setSelectedPayment(item.id)}
+    >
+      <View style={styles.paymentMethodHeader}>
+        <Ionicons 
+          name={item.icon} 
+          size={24} 
+          color={selectedPayment === item.id ? "#ff7f00" : "#666"} 
+        />
+        <Text style={[
+          styles.paymentMethodName,
+          selectedPayment === item.id && styles.paymentMethodNameSelected
+        ]}>
+          {item.name}
+        </Text>
+      </View>
+      {selectedPayment === item.id && (
+        <View style={styles.paymentDetails}>
+          {item.id === 'card' && (
+            <>
+              <View style={styles.cardInputRow}>
+                <TextInput
+                  style={styles.cardInput}
+                  placeholder="Card Number"
+                  placeholderTextColor="#999"
+                />
+              </View>
+              <View style={styles.cardInputRow}>
+                <TextInput
+                  style={[styles.cardInput, styles.cardInputHalf]}
+                  placeholder="MM/YY"
+                  placeholderTextColor="#999"
+                />
+                <TextInput
+                  style={[styles.cardInput, styles.cardInputHalf]}
+                  placeholder="CVV"
+                  placeholderTextColor="#999"
+                  secureTextEntry
+                />
+              </View>
+            </>
+          )}
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+
+  const renderDeliveryMethod = ({ item }) => (
+    <TouchableOpacity
+      style={[
+        styles.deliveryMethod,
+        selectedDelivery === item.id && styles.deliveryMethodSelected
+      ]}
+      onPress={() => setSelectedDelivery(item.id)}
+    >
+      <View style={styles.deliveryMethodHeader}>
+        <View style={styles.deliveryRadio}>
+          <View style={[
+            styles.deliveryRadioCircle,
+            selectedDelivery === item.id && styles.deliveryRadioCircleSelected
+          ]}>
+            {selectedDelivery === item.id && <View style={styles.deliveryRadioInnerCircle} />}
+          </View>
+        </View>
+        <View style={styles.deliveryMethodInfo}>
+          <Text style={[
+            styles.deliveryMethodName,
+            selectedDelivery === item.id && styles.deliveryMethodNameSelected
+          ]}>
+            {item.name}
+          </Text>
+          <Text style={styles.deliveryMethodDescription}>{item.description}</Text>
+        </View>
+        <Text style={styles.deliveryPrice}>{item.price}</Text>
+      </View>
+      <Text style={styles.deliveryTime}>{item.time}</Text>
+      
+      {/* Mostrar opciones adicionales para entrega a domicilio */}
+      {selectedDelivery === 'default' && item.id === 'default' && (
+        <TouchableOpacity 
+          style={styles.changeAddressButton}
+          onPress={openAddressModal}
+        >
+          <Text style={styles.changeAddressText}>Cambiar dirección de entrega</Text>
+        </TouchableOpacity>
+      )}
+    </TouchableOpacity>
+  );
+
+  const renderStoreItem = ({ item }) => (
+    <TouchableOpacity
+      style={[
+        styles.storeCard,
+        selectedStore === item.id && styles.storeCardSelected
+      ]}
+      onPress={() => selectStore(item.id)}
+    >
+      <Image
+        source={{ uri: 'https://via.placeholder.com/80x80.png?text=Cafe' }}
+        style={styles.storeImage}
+      />
+      <View style={styles.storeInfo}>
+        <Text style={styles.storeName}>{item.name}</Text>
+        <Text style={styles.storeLocation}>{item.location}</Text>
+        <Text style={styles.storeDistance}>{item.distance}</Text>
+      </View>
+      <View style={[
+        styles.storeRadioCircle,
+        selectedStore === item.id && styles.storeRadioCircleSelected
+      ]}>
+        {selectedStore === item.id && <View style={styles.storeRadioInnerCircle} />}
+      </View>
+    </TouchableOpacity>
+  );
+
+  const renderDateItem = ({ item }) => (
+    <TouchableOpacity
+      style={[
+        styles.dateItem,
+        selectedDate === item.id && styles.dateItemSelected,
+        item.available && styles.dateItemAvailable
+      ]}
+      onPress={() => selectDate(item.id)}
+      disabled={!item.available}
+    >
+      <Text style={[
+        styles.dateDay,
+        selectedDate === item.id && styles.dateDaySelected
+      ]}>
+        {item.day}
+      </Text>
+      <Text style={[
+        styles.dateMonth,
+        selectedDate === item.id && styles.dateMonthSelected
+      ]}>
+        {item.date}
+      </Text>
+    </TouchableOpacity>
+  );
+
+  const renderCartItem = ({ item }) => (
+    <View style={styles.cartItem}>
+      <View style={styles.cartItemInfo}>
+        <Text style={styles.cartItemName}>{item.name}</Text>
+        <Text style={styles.cartItemDetails}>
+          {item.size} • {item.milk} • £{item.price.toFixed(2)}
+        </Text>
+      </View>
+      <View style={styles.cartItemControls}>
+        <TouchableOpacity 
+          style={styles.cartQuantityButton}
+          onPress={() => updateQuantity(item.id, item.quantity - 1)}
+        >
+          <Ionicons name="remove" size={16} color="white" />
+        </TouchableOpacity>
+        <Text style={styles.cartQuantityText}>{item.quantity}</Text>
+        <TouchableOpacity 
+          style={styles.cartQuantityButton}
+          onPress={() => updateQuantity(item.id, item.quantity + 1)}
+        >
+          <Ionicons name="add" size={16, color="white" />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const totals = calculateTotal();
 
   return (
     <View style={styles.container}>
@@ -251,9 +636,73 @@ export default function TabIndexScreen() {
           />
         </View>
 
-        <View style={{ height: 20 }} >
-            <Text style={styles.promoCode}> PromoCode </Text>
+        {/* Promo Code Section */}
+        <View style={styles.promoSection}>
+          <Text style={styles.promoCodeTitle}>Promo Code</Text>
+          <View style={styles.promoInputContainer}>
+            <TextInput
+              style={styles.promoInput}
+              placeholder="Enter promo code"
+              value={promoCode}
+              onChangeText={setPromoCode}
+            />
+            <TouchableOpacity 
+              style={styles.applyButton}
+              onPress={applyPromoCode}
+            >
+              <Text style={styles.applyButtonText}>Apply</Text>
+            </TouchableOpacity>
+          </View>
         </View>
+
+        {/* Address Section */}
+        <View style={styles.addressSection}>
+          <Text style={styles.addressTitle}>Delivery Address</Text>
+          <TouchableOpacity 
+            style={styles.addressButton}
+            onPress={openAddressModal}
+          >
+            <Ionicons name="location-outline" size={20} color="#6366f1" />
+            <Text style={styles.addressText} numberOfLines={1}>{address}</Text>
+            <Ionicons name="chevron-forward" size={20} color="#999" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Cart Summary */}
+        {cart.length > 0 && (
+          <View style={styles.cartSummary}>
+            <Text style={styles.cartSummaryTitle}>Order Summary</Text>
+            
+            <FlatList
+              data={cart}
+              renderItem={renderCartItem}
+              keyExtractor={item => item.id.toString()}
+              scrollEnabled={false}
+            />
+            
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Cart</Text>
+              <Text style={styles.summaryValue}>£{totals.subtotal}</Text>
+            </View>
+            
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>Discount</Text>
+              <Text style={styles.summaryValue}>-£{totals.discount}</Text>
+            </View>
+            
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Total</Text>
+              <Text style={styles.totalValue}>£{totals.total}</Text>
+            </View>
+            
+            <TouchableOpacity 
+              style={styles.checkoutButton}
+              onPress={checkout}
+            >
+              <Text style={styles.checkoutButtonText}>Check Out</Text>
+            </TouchableOpacity>
+          </View>
+        )}
         
       </ScrollView>
 
@@ -381,10 +830,10 @@ export default function TabIndexScreen() {
                   
                   {/* Footer con precio y botón */}
                   <View style={styles.modalFooter}>
-                    <Text style={styles.modalPrice}>{selectedProduct.price}</Text>
+                    <Text style={styles.modalPrice}>£{selectedProduct.price.toFixed(2)}</Text>
                     <TouchableOpacity 
                       style={styles.addToCartButton}
-                      onPress={handleAddToCart}
+                      onPress={() => handleAddToCart(selectedProduct, 1)}
                     >
                       <Text style={styles.addToCartText}>Add to Cart</Text>
                     </TouchableOpacity>
@@ -472,6 +921,249 @@ export default function TabIndexScreen() {
           </Animated.View>
         </View>
       </Modal>
+
+      {/* Modal de Métodos de Pago */}
+      <Modal
+        animationType="none"
+        transparent={true}
+        visible={paymentModalVisible}
+        onRequestClose={closePaymentModal}
+      >
+        <View style={styles.paymentModalOverlay}>
+          <Animated.View 
+            style={[
+              styles.paymentModalContainer,
+              {
+                transform: [{ translateY: paymentSlideAnim }]
+              }
+            ]}
+          >
+            <View style={styles.paymentModalContent}>
+              <View style={styles.paymentModalHeader}>
+                <Text style={styles.paymentModalTitle}>Payment Method</Text>
+                <TouchableOpacity onPress={closePaymentModal}>
+                  <Ionicons name="close" size={24} color="#333" />
+                </TouchableOpacity>
+              </View>
+              
+              <FlatList
+                data={paymentMethods}
+                renderItem={renderPaymentMethod}
+                keyExtractor={item => item.id}
+                scrollEnabled={false}
+              />
+              
+              <TouchableOpacity 
+                style={styles.paymentButton}
+                onPress={processPayment}
+              >
+                <Text style={styles.paymentButtonText}>Pay £{totals.total}</Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        </View>
+      </Modal>
+
+      {/* Modal de Dirección y Método de Entrega - MODIFICADO */}
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={addressModalVisible}
+        onRequestClose={closeAddressModal}
+      >
+        <KeyboardAvoidingView 
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.addressModalOverlay}
+        >
+          <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+            <Animated.View 
+              style={[
+                styles.addressModalContainer,
+                { transform: [{ translateY: addressSlideAnim }] }
+              ]}
+            >
+              <View style={styles.addressModalContent}>
+                {/* Header */}
+                <View style={styles.addressModalHeader}>
+                  <Text style={styles.addressModalTitle}>Método de Entrega</Text>
+                  <TouchableOpacity onPress={closeAddressModal}>
+                    <Ionicons name="close" size={24} color="#333" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Tabs */}
+                <View style={styles.tabContainer}>
+                  <TouchableOpacity 
+                    style={selectedTab === 'pickup' ? styles.activeTab : styles.inactiveTab}
+                    onPress={() => setSelectedTab('pickup')}
+                  >
+                    <Text style={selectedTab === 'pickup' ? styles.activeTabText : styles.inactiveTabText}>
+                      Recoger en tienda
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={selectedTab === 'delivery' ? styles.activeTab : styles.inactiveTab}
+                    onPress={() => setSelectedTab('delivery')}
+                  >
+                    <Text style={selectedTab === 'delivery' ? styles.activeTabText : styles.inactiveTabText}>
+                      Delivery
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView 
+                  style={styles.addressScrollView}
+                  showsVerticalScrollIndicator={true}
+                >
+                  {selectedTab === 'pickup' ? (
+                    <>
+                      {/* Selección de tienda para recoger */}
+                      <Text style={styles.sectionLabel}>Selecciona una tienda</Text>
+                      
+                      <FlatList
+                        data={stores}
+                        renderItem={renderStoreItem}
+                        keyExtractor={item => item.id.toString()}
+                        scrollEnabled={false}
+                      />
+                      
+                      {/* Selección de fecha y hora */}
+                      <Text style={styles.sectionLabel}>Programar recogida</Text>
+                      <Text style={styles.subLabel}>Elige una fecha</Text>
+                      
+                      <ScrollView 
+                        horizontal 
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.datesScrollView}
+                      >
+                        {availableDates.map(date => (
+                          <TouchableOpacity
+                            key={date.id}
+                            style={[
+                              styles.dateItem,
+                              selectedDate === date.id && styles.dateItemSelected,
+                              date.available && styles.dateItemAvailable
+                            ]}
+                            onPress={() => selectDate(date.id)}
+                            disabled={!date.available}
+                          >
+                            <Text style={[
+                              styles.dateDay,
+                              selectedDate === date.id && styles.dateDaySelected
+                            ]}>
+                              {date.day}
+                            </Text>
+                            <Text style={[
+                              styles.dateMonth,
+                              selectedDate === date.id && styles.dateMonthSelected
+                            ]}>
+                              {date.date}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                      
+                      <Text style={styles.subLabel}>Elige una hora</Text>
+                      <ScrollView 
+                        horizontal 
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.timesScrollView}
+                      >
+                        {timeSlots.map((time, index) => (
+                          <TouchableOpacity
+                            key={index}
+                            style={[
+                              styles.timeItem,
+                              selectedTime === time && styles.timeItemSelected
+                            ]}
+                            onPress={() => setSelectedTime(time)}
+                          >
+                            <Text style={[
+                              styles.timeText,
+                              selectedTime === time && styles.timeTextSelected
+                            ]}>
+                              {time}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                    </>
+                  ) : (
+                    <>
+                      {/* Entrega a domicilio */}
+                      <Text style={styles.sectionLabel}>Dirección de entrega</Text>
+                      
+                      <TextInput
+                        style={styles.addressInput}
+                        placeholder="Ingresa tu dirección completa"
+                        placeholderTextColor="#999"
+                        multiline={true}
+                        numberOfLines={3}
+                        value={addressInput}
+                        onChangeText={setAddressInput}
+                      />
+                      
+                      {/* Mapa de ubicación (simulado) */}
+                      <View style={styles.mapPlaceholder}>
+                        <Ionicons name="map-outline" size={50} color="#ccc" />
+                        <Text style={styles.mapText}>Mapa de ubicación</Text>
+                        <Text style={styles.mapSubText}>Se mostraría tu ubicación aquí</Text>
+                      </View>
+                      
+                      {/* Selección de fecha para entrega */}
+                      <Text style={styles.sectionLabel}>Programar entrega</Text>
+                      <Text style={styles.subLabel}>Elige una fecha</Text>
+                      
+                      <ScrollView 
+                        horizontal 
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.datesScrollView}
+                      >
+                        {availableDates.map(date => (
+                          <TouchableOpacity
+                            key={date.id}
+                            style={[
+                              styles.dateItem,
+                              selectedDate === date.id && styles.dateItemSelected,
+                              date.available && styles.dateItemAvailable
+                            ]}
+                            onPress={() => selectDate(date.id)}
+                            disabled={!date.available}
+                          >
+                            <Text style={[
+                              styles.dateDay,
+                              selectedDate === date.id && styles.dateDaySelected
+                            ]}>
+                              {date.day}
+                            </Text>
+                            <Text style={[
+                              styles.dateMonth,
+                              selectedDate === date.id && styles.dateMonthSelected
+                            ]}>
+                              {date.date}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                    </>
+                  )}
+                </ScrollView>
+
+                {/* Botón de Guardar */}
+                <TouchableOpacity 
+                  style={styles.saveAddressButton}
+                  onPress={selectedTab === 'delivery' ? saveAddress : closeAddressModal}
+                >
+                  <Text style={styles.saveAddressButtonText}>
+                    {selectedTab === 'delivery' ? 'Guardar Dirección' : 'Seleccionar Tienda'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </Animated.View>
+          </TouchableWithoutFeedback>
+        </KeyboardAvoidingView>
+      </Modal>
+
     </View>
   );
 }
@@ -538,7 +1230,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 16,
   },
-  sectionTitle: {
+  mainSectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
     color: '#1E1E1E',
@@ -623,11 +1315,176 @@ const styles = StyleSheet.create({
   productItemDescription: {
     fontSize: 14,
     color: '#666',
+    marginBottom: 4,
   },
-  productItemAddButton: {
+  productItemPrice: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#6366f1',
+  },
+  quantitySelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 10,
+  },
+  quantityButton: {
     backgroundColor: '#ff7f00',
-    padding: 8,
-    borderRadius: 20,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  quantityText: {
+    marginHorizontal: 10,
+    fontSize: 16,
+    fontWeight: '600',
+    minWidth: 20,
+    textAlign: 'center',
+  },
+  promoSection: {
+    padding: 16,
+    backgroundColor: 'white',
+    marginHorizontal: 16,
+    borderRadius: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  promoCodeTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1E1E1E',
+    marginBottom: 12,
+  },
+  promoInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  promoInput: {
+    flex: 1,
+    height: 45,
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginRight: 10,
+  },
+  applyButton: {
+    backgroundColor: '#ff7f00',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  applyButtonText: {
+    color: 'white',
+    fontWeight: '600',
+  },
+  cartSummary: {
+    padding: 16,
+    backgroundColor: 'white',
+    marginHorizontal: 16,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  cartSummaryTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1E1E1E',
+    marginBottom: 16,
+  },
+  cartItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  cartItemInfo: {
+    flex: 1,
+  },
+  cartItemName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1E1E1E',
+    marginBottom: 4,
+  },
+  cartItemDetails: {
+    fontSize: 14,
+    color: '#666',
+  },
+  cartItemControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cartQuantityButton: {
+    backgroundColor: '#ff7f00',
+    width: 25,
+    height: 25,
+    borderRadius: 12.5,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cartQuantityText: {
+    marginHorizontal: 10,
+    fontSize: 16,
+    fontWeight: '600',
+    minWidth: 20,
+    textAlign: 'center',
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  summaryLabel: {
+    fontSize: 16,
+    color: '#666',
+  },
+  summaryValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1E1E1E',
+  },
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 15,
+    paddingTop: 15,
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+  },
+  totalLabel: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1E1E1E',
+  },
+  totalValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#6366f1',
+  },
+  checkoutButton: {
+    backgroundColor: '#6366f1',
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  checkoutButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
   },
   // Estilos del modal
   modalOverlay: {
@@ -890,5 +1747,424 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 18,
     fontWeight: '600',
+  },
+
+  // Estilos para el modal de métodos de pago
+  paymentModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  paymentModalContainer: {
+    height: '90%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  paymentModalContent: {
+    flex: 1,
+    backgroundColor: 'white',
+    padding: 24,
+  },
+  paymentModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  paymentModalTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#1E1E1E',
+  },
+  paymentMethod: {
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  paymentMethodSelected: {
+    backgroundColor: '#fff',
+    borderColor: '#ff7f00',
+  },
+  paymentMethodHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  paymentMethodName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#666',
+    marginLeft: 12,
+  },
+  paymentMethodNameSelected: {
+    color: '#ff7f00',
+  },
+  paymentDetails: {
+    marginTop: 10,
+  },
+  cardInputRow: {
+    flexDirection: 'row',
+    marginBottom: 10,
+  },
+  cardInput: {
+    flex: 1,
+    height: 45,
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    fontSize: 16,
+  },
+  cardInputHalf: {
+    flex: 1,
+    marginRight: 10,
+  },
+  paymentButton: {
+    backgroundColor: '#6366f1',
+    padding: 18,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 24,
+  },
+  paymentButtonText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  
+  // Estilos para el modal de dirección
+  addressModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  addressModalContainer: {
+    height: '90%',
+    backgroundColor: 'white',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  addressModalContent: {
+    flex: 1,
+    padding: 20,
+  },
+  addressModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  addressModalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1E1E1E',
+  },
+  addressScrollView: {
+    flex: 1,
+  },
+  tabContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f1f1',
+    borderRadius: 30,
+    padding: 4,
+    marginBottom: 20,
+  },
+  activeTab: {
+    flex: 1,
+    backgroundColor: '#ff7f00',
+    paddingVertical: 10,
+    borderRadius: 30,
+    alignItems: 'center',
+  },
+  inactiveTab: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 30,
+    alignItems: 'center',
+  },
+  activeTabText: {
+    color: 'white',
+    fontWeight: '600',
+  },
+  inactiveTabText: {
+    color: '#999',
+    fontWeight: '600',
+  },
+  sectionLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1E1E1E',
+    marginTop: 15,
+    marginBottom: 8,
+  },
+  subLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 10,
+  },
+  storeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8f9fa',
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  storeCardSelected: {
+    backgroundColor: '#e6f7ff',
+    borderColor: '#ff7f00',
+    borderWidth: 1,
+  },
+  storeImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+    marginRight: 12,
+  },
+  storeInfo: {
+    flex: 1,
+  },
+  storeName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1E1E1E',
+  },
+  storeLocation: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 2,
+  },
+  storeDistance: {
+    fontSize: 12,
+    color: '#ff7f00',
+    marginTop: 2,
+  },
+  storeRadioCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: '#ccc',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  storeRadioCircleSelected: {
+    borderColor: '#ff7f00',
+  },
+  storeRadioInnerCircle: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#ff7f00',
+  },
+  datesScrollView: {
+    marginBottom: 15,
+  },
+  timesScrollView: {
+    marginBottom: 20,
+  },
+  dateItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    marginRight: 12,
+    alignItems: 'center',
+    minWidth: 80,
+  },
+  dateItemSelected: {
+    backgroundColor: '#ff7f00',
+  },
+  dateItemAvailable: {
+    // Estilo para fechas disponibles
+  },
+  dateDay: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  dateDaySelected: {
+    color: 'white',
+  },
+  dateMonth: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
+  },
+  dateMonthSelected: {
+    color: 'white',
+  },
+  timeItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 20,
+    marginRight: 10,
+  },
+  timeItemSelected: {
+    backgroundColor: '#ff7f00',
+  },
+  timeText: {
+    fontSize: 14,
+    color: '#333',
+  },
+  timeTextSelected: {
+    color: 'white',
+    fontWeight: '600',
+  },
+  addressInput: {
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    fontSize: 16,
+    color: '#333',
+    minHeight: 100,
+    textAlignVertical: 'top',
+    marginBottom: 15,
+  },
+  mapPlaceholder: {
+    height: 150,
+    backgroundColor: '#f0f0f0',
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  mapText: {
+    fontSize: 16,
+    color: '#666',
+    marginTop: 8,
+  },
+  mapSubText: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 4,
+  },
+  saveAddressButton: {
+    backgroundColor: '#ff7f00',
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  saveAddressButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  changeAddressButton: {
+    marginTop: 10,
+    padding: 10,
+    alignItems: 'center',
+  },
+  changeAddressText: {
+    color: '#6366f1',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  deliveryMethod: {
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  deliveryMethodSelected: {
+    backgroundColor: '#fff',
+    borderColor: '#ff7f00',
+  },
+  deliveryMethodHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  deliveryRadio: {
+    marginRight: 12,
+  },
+  deliveryRadioCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: '#ccc',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deliveryRadioCircleSelected: {
+    borderColor: '#ff7f00',
+  },
+  deliveryRadioInnerCircle: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#ff7f00',
+  },
+  deliveryMethodInfo: {
+    flex: 1,
+  },
+  deliveryMethodName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  deliveryMethodNameSelected: {
+    color: '#ff7f00',
+  },
+  deliveryMethodDescription: {
+    fontSize: 14,
+    color: '#666',
+  },
+  deliveryPrice: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#6366f1',
+    marginLeft: 12,
+  },
+  deliveryTime: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 8,
+  },
+  addressSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 20,
+    backgroundColor: 'white',
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  addressTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1E1E1E',
+    marginBottom: 12,
+  },
+  addressButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  addressText: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+    marginHorizontal: 8,
   },
 });
